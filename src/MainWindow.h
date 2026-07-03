@@ -65,6 +65,8 @@ private:
     void updateChart();
     void updateProgressChart();
     void updateAllGoalsChart();
+    void updateProgressChartSilent();
+    void updateAllGoalsChartSilent();
     void updateCalculator();
     void applyTheme(const QString& theme);
     void retranslateUI();
@@ -120,6 +122,8 @@ private:
     QProgressBar* calcProgressBar;
     QLabel* calcCountValue;
     QLabel* calcTotalValue;
+    QLabel* calcMonthlyAdviceLabel;
+    QLabel* calcEfficiencyLabel;
 
     QWidget* settingsTab;
     QComboBox* languageCombo;

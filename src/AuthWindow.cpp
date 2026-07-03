@@ -34,6 +34,7 @@ void AuthWindow::setupUI() {
     QLabel* subtitleLabel = new QLabel("Manage your finances", this);
     subtitleLabel->setAlignment(Qt::AlignCenter);
     subtitleLabel->setStyleSheet("color: #7f8c8d; font-size: 12px;");
+    subtitleLabel->setObjectName("subtitleLabel");
     mainLayout->addWidget(subtitleLabel);
 
     mainLayout->addSpacing(20);
@@ -188,14 +189,42 @@ void AuthWindow::applyTheme(const QString& theme) {
 }
 
 void AuthWindow::retranslateUI() {
-    // Простая реализация с английским по умолчанию
-    setWindowTitle("Financial Tracker - Login");
-    titleLabel->setText("Financial Tracker");
-    usernameLabel->setText("Username:");
-    usernameEdit->setPlaceholderText("Enter username");
-    passwordLabel->setText("Password:");
-    passwordEdit->setPlaceholderText("Enter password (min 4 characters)");
-    loginButton->setText("Login");
-    registerButton->setText("Register");
-    statusLabel->setText("Enter credentials to login");
+    if (currentLanguage == "ru") {
+        setWindowTitle("Financial Tracker - Login");
+        titleLabel->setText("Financial Tracker");
+
+        QLabel* subtitleLabel = findChild<QLabel*>("subtitleLabel");
+        if (subtitleLabel) subtitleLabel->setText("Manage your finances");
+
+        usernameLabel->setText("Username:");
+        usernameEdit->setPlaceholderText("Enter username");
+        passwordLabel->setText("Password:");
+        passwordEdit->setPlaceholderText("Enter password (min 4 characters)");
+        loginButton->setText("Login");
+        registerButton->setText("Register");
+        statusLabel->setText("Enter credentials to login");
+
+        languageCombo->setItemText(0, "Russian");
+        themeCombo->setItemText(0, "Light");
+        themeCombo->setItemText(1, "Dark");
+    }
+    else {
+        setWindowTitle("Financial Tracker - Login");
+        titleLabel->setText("Financial Tracker");
+
+        QLabel* subtitleLabel = findChild<QLabel*>("subtitleLabel");
+        if (subtitleLabel) subtitleLabel->setText("Manage your finances");
+
+        usernameLabel->setText("Username:");
+        usernameEdit->setPlaceholderText("Enter username");
+        passwordLabel->setText("Password:");
+        passwordEdit->setPlaceholderText("Enter password (min 4 characters)");
+        loginButton->setText("Login");
+        registerButton->setText("Register");
+        statusLabel->setText("Enter credentials to login");
+
+        languageCombo->setItemText(0, "Russian");
+        themeCombo->setItemText(0, "Light");
+        themeCombo->setItemText(1, "Dark");
+    }
 }

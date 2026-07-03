@@ -95,13 +95,8 @@ void MainWindow::exportToCSV() {
         return;
     }
 
-    // Собираем данные в QString
     QString data;
-
-    // BOM для корректного отображения в Excel
     data.append(QChar(0xFEFF));
-
-    // Заголовки
     data.append("Goal,Target Amount,Saved,Progress,Remaining,Deadline,Transactions Count\n");
 
     for (const auto& goal : goals) {
@@ -126,6 +121,7 @@ void MainWindow::exportToCSV() {
         currentLanguage == "ru" ? "Успех" : "Success",
         currentLanguage == "ru" ? "Данные успешно экспортированы!" : "Data exported successfully!");
 }
+
 void MainWindow::setupUI() {
     setWindowTitle("Financial Tracker");
     resize(1300, 750);
@@ -326,6 +322,7 @@ void MainWindow::setupChartsTab() {
 
     QHBoxLayout* selectorLayout = new QHBoxLayout();
     QLabel* selectorLabel = new QLabel("Select goal:", progressChartTab);
+    selectorLabel->setObjectName("selectorLabel");
     chartGoalSelector = new QComboBox(progressChartTab);
     selectorLayout->addWidget(selectorLabel);
     selectorLayout->addWidget(chartGoalSelector);
@@ -338,6 +335,7 @@ void MainWindow::setupChartsTab() {
     progressLayout->addWidget(chartProgressView);
 
     QPushButton* updateProgressBtn = new QPushButton(" Update Chart", progressChartTab);
+    updateProgressBtn->setObjectName("updateProgressBtn");
     connect(updateProgressBtn, &QPushButton::clicked, [this]() {
         updateProgressChart();
         });
@@ -354,6 +352,7 @@ void MainWindow::setupChartsTab() {
     allGoalsLayout->addWidget(chartAllGoalsView);
 
     QPushButton* updateAllBtn = new QPushButton(" Update Chart", allGoalsChartTab);
+    updateAllBtn->setObjectName("updateAllBtn");
     connect(updateAllBtn, &QPushButton::clicked, [this]() {
         updateAllGoalsChart();
         });
@@ -430,6 +429,15 @@ void MainWindow::setupCalculatorTab() {
     infoLayout->addWidget(calcMonthlyLabel, 3, 1);
     infoLayout->addWidget(calcMinLabel, 4, 0);
     infoLayout->addWidget(calcMaxLabel, 4, 1);
+
+    calcMonthlyAdviceLabel = new QLabel("", calculatorTab);
+    calcMonthlyAdviceLabel->setStyleSheet("font-size: 13px; font-weight: bold; padding: 5px; background-color: #e8f5e9; border-radius: 5px; color: #2e7d32;");
+    calcMonthlyAdviceLabel->setWordWrap(true);
+    infoLayout->addWidget(calcMonthlyAdviceLabel, 5, 0, 1, 2);
+
+    calcEfficiencyLabel = new QLabel("", calculatorTab);
+    calcEfficiencyLabel->setStyleSheet("font-size: 12px; padding: 5px; background-color: #e3f2fd; border-radius: 5px;");
+    infoLayout->addWidget(calcEfficiencyLabel, 6, 0, 1, 2);
 
     layout->addWidget(infoGroup);
 
@@ -568,8 +576,8 @@ void MainWindow::loadGoals() {
     }
 
     updateGoalSelector();
-    updateProgressChart();
-    updateAllGoalsChart();
+    updateProgressChartSilent();
+    updateAllGoalsChartSilent();
     updateCalculator();
 }
 
@@ -701,6 +709,10 @@ void MainWindow::updateChart() {
 }
 
 void MainWindow::updateGoalSelector() {
+    goalSelector->blockSignals(true);
+    chartGoalSelector->blockSignals(true);
+    calcGoalSelector->blockSignals(true);
+
     goalSelector->clear();
     chartGoalSelector->clear();
     calcGoalSelector->clear();
@@ -713,9 +725,13 @@ void MainWindow::updateGoalSelector() {
         chartGoalSelector->addItem(name, id);
         calcGoalSelector->addItem(name, id);
     }
+
+    goalSelector->blockSignals(false);
+    chartGoalSelector->blockSignals(false);
+    calcGoalSelector->blockSignals(false);
 }
 
-void MainWindow::updateProgressChart() {
+void MainWindow::updateProgressChartSilent() {
     auto goals = userManager.getGoals();
 
     if (goals.empty()) {
@@ -724,21 +740,6 @@ void MainWindow::updateProgressChart() {
         chartProgressView->setChart(emptyChart);
         return;
     }
-
-    QString currentGoalId = chartGoalSelector->currentData().toString();
-
-    chartGoalSelector->blockSignals(true);
-    chartGoalSelector->clear();
-    for (const auto& goal : goals) {
-        chartGoalSelector->addItem(QString::fromStdString(goal.name), QString::fromStdString(goal.id));
-    }
-    chartGoalSelector->blockSignals(false);
-
-    int index = chartGoalSelector->findData(currentGoalId);
-    if (index < 0) {
-        index = 0;
-    }
-    chartGoalSelector->setCurrentIndex(index);
 
     QString goalId = chartGoalSelector->currentData().toString();
     FinancialGoal* selectedGoal = userManager.getGoal(goalId.toStdString());
@@ -792,7 +793,7 @@ void MainWindow::updateProgressChart() {
     chartProgressView->setChart(chart);
 }
 
-void MainWindow::updateAllGoalsChart() {
+void MainWindow::updateAllGoalsChartSilent() {
     auto goals = userManager.getGoals();
 
     if (goals.empty()) {
@@ -832,6 +833,14 @@ void MainWindow::updateAllGoalsChart() {
     chartAllGoalsView->setChart(chart);
 }
 
+void MainWindow::updateProgressChart() {
+    updateProgressChartSilent();
+}
+
+void MainWindow::updateAllGoalsChart() {
+    updateAllGoalsChartSilent();
+}
+
 void MainWindow::updateCalculator() {
     if (calcGoalSelector->count() == 0) {
         calcGoalNameLabel->setText(currentLanguage == "ru" ? "Цель: не выбрана" : "Goal: not selected");
@@ -844,6 +853,8 @@ void MainWindow::updateCalculator() {
         calcMonthlyLabel->setText(currentLanguage == "ru" ? "Нужно в месяц: 0" : "Monthly needed: 0");
         calcCountValue->setText("0");
         calcTotalValue->setText("0");
+        calcMonthlyAdviceLabel->setText("");
+        calcEfficiencyLabel->setText("");
         return;
     }
 
@@ -876,12 +887,15 @@ void MainWindow::updateCalculator() {
         calcMonthlyLabel->setText(currentLanguage == "ru" ? "Нужно в месяц: 0" : "Monthly needed: 0");
         calcCountValue->setText("0");
         calcTotalValue->setText("0");
+        calcMonthlyAdviceLabel->setText("");
+        calcEfficiencyLabel->setText("");
         return;
     }
 
     double sum = 0;
     double min = std::numeric_limits<double>::max();
     double max = std::numeric_limits<double>::min();
+    int transactionCount = goal->transactions.size();
 
     for (const auto& trans : goal->transactions) {
         sum += trans.amount;
@@ -889,21 +903,99 @@ void MainWindow::updateCalculator() {
         if (trans.amount > max) max = trans.amount;
     }
 
-    double avg = sum / goal->transactions.size();
+    double avg = sum / transactionCount;
 
     auto now = std::chrono::system_clock::now();
     double monthly = 0;
+    int monthsLeft = 0;
+
     if (goal->deadline > now && goal->getRemaining() > 0) {
         auto diff = std::chrono::duration_cast<std::chrono::hours>(goal->deadline - now);
         int days = diff.count() / 24;
-        int months = days / 30;
-        if (months > 0) {
-            monthly = goal->getRemaining() / months;
+        monthsLeft = days / 30;
+        if (monthsLeft > 0) {
+            monthly = goal->getRemaining() / monthsLeft;
         }
         else {
             monthly = goal->getRemaining();
+            monthsLeft = 1;
         }
     }
+
+    // Совет: сколько нужно откладывать в месяц с учётом уже вложенных средств
+    QString advice;
+    if (goal->getRemaining() > 0 && monthsLeft > 0) {
+        double recommendedMonthly = goal->getRemaining() / monthsLeft;
+
+        if (transactionCount > 0 && avg > 0) {
+            if (avg >= recommendedMonthly) {
+                advice = QString("%1 ✅ %2 %3")
+                    .arg(currentLanguage == "ru" ? "Отлично! Ваш средний взнос" : "Great! Your average contribution")
+                    .arg(QString::number(avg, 'f', 2))
+                    .arg(currentLanguage == "ru" ? "покрывает необходимый минимум" : "covers the required minimum");
+            }
+            else {
+                double deficit = recommendedMonthly - avg;
+                advice = QString("%1 %2 %3 %4 %5")
+                    .arg(currentLanguage == "ru" ? "Рекомендуется увеличить взнос на" : "Recommended to increase contribution by")
+                    .arg(QString::number(deficit, 'f', 2))
+                    .arg(currentLanguage == "ru" ? "в месяц. Нужно:" : "per month. Need:")
+                    .arg(QString::number(recommendedMonthly, 'f', 2))
+                    .arg(currentLanguage == "ru" ? "в месяц" : "per month");
+            }
+        }
+        else {
+            advice = QString("%1 %2 %3")
+                .arg(currentLanguage == "ru" ? "Рекомендуемый ежемесячный взнос:" : "Recommended monthly contribution:")
+                .arg(QString::number(recommendedMonthly, 'f', 2))
+                .arg(currentLanguage == "ru" ? "в месяц" : "per month");
+        }
+    }
+    else if (goal->getRemaining() <= 0) {
+        advice = currentLanguage == "ru" ? "🎉 Цель достигнута! Поздравляем!" : "🎉 Goal achieved! Congratulations!";
+    }
+    else {
+        advice = currentLanguage == "ru" ? "⏰ Дедлайн прошёл! Увеличьте взносы!" : "⏰ Deadline passed! Increase contributions!";
+    }
+    calcMonthlyAdviceLabel->setText(advice);
+
+    // Эффективность
+    double efficiency = 0;
+    QString efficiencyText;
+    if (goal->targetAmount > 0) {
+        efficiency = (goal->currentAmount / goal->targetAmount) * 100;
+
+        if (efficiency >= 100) {
+            efficiencyText = QString("%1 🌟 %2")
+                .arg(currentLanguage == "ru" ? "Эффективность" : "Efficiency")
+                .arg(currentLanguage == "ru" ? "Цель достигнута!" : "Goal achieved!");
+        }
+        else if (efficiency >= 75) {
+            efficiencyText = QString("%1: %2% 📈 %3")
+                .arg(currentLanguage == "ru" ? "Эффективность" : "Efficiency")
+                .arg(QString::number(efficiency, 'f', 1))
+                .arg(currentLanguage == "ru" ? "Отлично! Почти у цели!" : "Great! Almost there!");
+        }
+        else if (efficiency >= 50) {
+            efficiencyText = QString("%1: %2% 📊 %3")
+                .arg(currentLanguage == "ru" ? "Эффективность" : "Efficiency")
+                .arg(QString::number(efficiency, 'f', 1))
+                .arg(currentLanguage == "ru" ? "Хороший прогресс! Продолжайте!" : "Good progress! Keep going!");
+        }
+        else if (efficiency >= 25) {
+            efficiencyText = QString("%1: %2% 🚀 %3")
+                .arg(currentLanguage == "ru" ? "Эффективность" : "Efficiency")
+                .arg(QString::number(efficiency, 'f', 1))
+                .arg(currentLanguage == "ru" ? "Начало положено! Двигайтесь дальше!" : "Good start! Keep moving forward!");
+        }
+        else {
+            efficiencyText = QString("%1: %2% 💪 %3")
+                .arg(currentLanguage == "ru" ? "Эффективность" : "Efficiency")
+                .arg(QString::number(efficiency, 'f', 1))
+                .arg(currentLanguage == "ru" ? "Только начали! Вперёд!" : "Just started! Go ahead!");
+        }
+    }
+    calcEfficiencyLabel->setText(efficiencyText);
 
     calcAvgLabel->setText(QString("%1: %2")
         .arg(currentLanguage == "ru" ? "Среднее пополнение" : "Average")
@@ -914,10 +1006,11 @@ void MainWindow::updateCalculator() {
     calcMaxLabel->setText(QString("%1: %2")
         .arg(currentLanguage == "ru" ? "Максимальное" : "Maximum")
         .arg(QString::number(max, 'f', 2)));
-    calcMonthlyLabel->setText(QString("%1: %2")
+    calcMonthlyLabel->setText(QString("%1: %2 %3")
         .arg(currentLanguage == "ru" ? "Нужно в месяц" : "Monthly needed")
-        .arg(QString::number(monthly, 'f', 2)));
-    calcCountValue->setText(QString::number(goal->transactions.size()));
+        .arg(QString::number(monthly, 'f', 2))
+        .arg(monthsLeft > 0 ? QString("(%1 %2)").arg(monthsLeft).arg(currentLanguage == "ru" ? "мес." : "months") : ""));
+    calcCountValue->setText(QString::number(transactionCount));
     calcTotalValue->setText(QString::number(sum, 'f', 2));
 }
 
@@ -1153,6 +1246,15 @@ void MainWindow::retranslateUI() {
             chartsSubTabs->setTabText(1, "🎯 Все цели");
         }
 
+        QPushButton* updateProgressBtn = chartsTab->findChild<QPushButton*>("updateProgressBtn");
+        if (updateProgressBtn) updateProgressBtn->setText("🔄 Обновить график");
+
+        QPushButton* updateAllBtn = chartsTab->findChild<QPushButton*>("updateAllBtn");
+        if (updateAllBtn) updateAllBtn->setText("🔄 Обновить график");
+
+        QLabel* selectorLabel = chartsTab->findChild<QLabel*>("selectorLabel");
+        if (selectorLabel) selectorLabel->setText("Выберите цель:");
+
         QLabel* calcTitle = calculatorTab->findChild<QLabel*>("calcTitle");
         if (calcTitle) calcTitle->setText("📊 Калькулятор целей");
 
@@ -1174,6 +1276,10 @@ void MainWindow::retranslateUI() {
         if (userGroup) userGroup->setTitle("Пользователь");
 
         if (logoutButton) logoutButton->setText("🚪 Выйти из аккаунта");
+
+        languageCombo->setItemText(0, "Русский");
+        themeCombo->setItemText(0, "Светлая");
+        themeCombo->setItemText(1, "Тёмная");
 
         updateStats();
         updateCalculator();
@@ -1233,6 +1339,15 @@ void MainWindow::retranslateUI() {
             chartsSubTabs->setTabText(1, "🎯 All Goals");
         }
 
+        QPushButton* updateProgressBtn = chartsTab->findChild<QPushButton*>("updateProgressBtn");
+        if (updateProgressBtn) updateProgressBtn->setText("🔄 Update Chart");
+
+        QPushButton* updateAllBtn = chartsTab->findChild<QPushButton*>("updateAllBtn");
+        if (updateAllBtn) updateAllBtn->setText("🔄 Update Chart");
+
+        QLabel* selectorLabel = chartsTab->findChild<QLabel*>("selectorLabel");
+        if (selectorLabel) selectorLabel->setText("Select goal:");
+
         QLabel* calcTitle = calculatorTab->findChild<QLabel*>("calcTitle");
         if (calcTitle) calcTitle->setText("📊 Goal Calculator");
 
@@ -1254,6 +1369,10 @@ void MainWindow::retranslateUI() {
         if (userGroup) userGroup->setTitle("User");
 
         if (logoutButton) logoutButton->setText("🚪 Logout");
+
+        languageCombo->setItemText(0, "Russian");
+        themeCombo->setItemText(0, "Light");
+        themeCombo->setItemText(1, "Dark");
 
         updateStats();
         updateCalculator();

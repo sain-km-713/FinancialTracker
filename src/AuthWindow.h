@@ -6,14 +6,14 @@
 #include <QComboBox>
 #include <QVBoxLayout>
 #include <QHBoxLayout>
-#include <QGridLayout>
+#include <QString>
 #include "UserManager.h"
 
 class AuthWindow : public QWidget {
     Q_OBJECT
 
 public:
-    AuthWindow(UserManager& userManager, QWidget* parent = nullptr);
+    explicit AuthWindow(UserManager& userManager, QWidget* parent = nullptr);
     ~AuthWindow();
 
 signals:
